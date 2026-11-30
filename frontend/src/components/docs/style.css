@@ -1,0 +1,331 @@
+.pdf {
+    display: flex;
+    flex-direction: column;
+
+    min-width: 0;
+    height: min(86vh, 1080px);
+    min-height: 540px;
+
+    overflow: hidden;
+
+    border: 1px solid var(--color-border-1);
+    border-radius: var(--radius-l);
+    background: var(--color-surface-2);
+    color: var(--color-text-1);
+}
+
+.pdf * {
+    color: inherit;
+}
+
+.pdf.is-fullscreen {
+    height: 100vh;
+
+    border: 0;
+    border-radius: 0;
+}
+
+.pdf__toolbar {
+    z-index: 2;
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-75) var(--s-200);
+
+    padding: var(--s-75) var(--s-100);
+
+    background: var(--color-surface-1);
+    box-shadow: 0 1px 0 var(--color-border-1);
+}
+
+.pdf__group,
+.pdf__pager {
+    display: flex;
+    align-items: center;
+    gap: var(--s-50);
+}
+
+.pdf__group--end {
+    margin-left: auto;
+}
+
+.pdf .icon-btn {
+    display: inline-grid;
+    place-items: center;
+
+    width: 36px;
+    height: 36px;
+
+    border-radius: var(--radius-s);
+}
+
+.pdf .icon-btn:hover,
+.pdf .icon-btn.is-active,
+.pdf__zoom:hover {
+    background: var(--color-surface-2);
+}
+
+.pdf .icon-btn:disabled {
+    opacity: .35;
+
+    cursor: default;
+}
+
+.pdf__page-input {
+    width: 44px;
+
+    padding: var(--s-50);
+
+    border: 1px solid var(--color-control-border);
+    border-radius: var(--radius-s);
+    background: var(--color-background);
+
+    text-align: center;
+}
+
+.pdf__pager .muted {
+    color: var(--color-text-2);
+}
+
+.pdf__zoom {
+    min-width: 56px;
+
+    padding: var(--s-75);
+
+    border-radius: var(--radius-s);
+}
+
+.pdf__search {
+    z-index: 1;
+
+    padding: var(--s-75) var(--s-100) var(--s-100);
+
+    background: var(--color-surface-1);
+    box-shadow: 0 1px 0 var(--color-border-1);
+}
+
+.pdf__search-form {
+    display: flex;
+    align-items: center;
+    gap: var(--s-75);
+}
+
+.pdf__search-form input {
+    flex: 1;
+
+    min-width: 0;
+
+    padding: var(--s-75) var(--s-100);
+
+    border: 1px solid var(--color-control-border);
+    border-radius: var(--radius-s);
+    background: var(--color-background);
+}
+
+.pdf__search-form .public-button {
+    min-height: 36px;
+
+    padding-inline: var(--s-100);
+}
+
+.pdf__results {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-50);
+
+    max-height: 200px;
+
+    margin-top: var(--s-75);
+
+    overflow-y: auto;
+}
+
+.pdf__result {
+    display: flex;
+    gap: var(--s-100);
+
+    padding: var(--s-75);
+
+    border-radius: var(--radius-s);
+
+    text-align: left;
+}
+
+.pdf__result:hover {
+    background: var(--color-surface-2);
+}
+
+.pdf__result-page {
+    flex-shrink: 0;
+
+    color: var(--color-accent-text) !important;
+}
+
+.pdf__result mark {
+    background: var(--color-selection);
+}
+
+.pdf__scroll {
+    position: relative;
+
+    flex: 1;
+
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.pdf__pages {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--s-200);
+
+    width: max-content;
+    min-width: 100%;
+
+    padding: var(--s-200);
+}
+
+.pdf-page {
+    position: relative;
+
+    flex-shrink: 0;
+
+    background: #fff;
+    box-shadow: 0 1px 3px rgb(0 0 0 / .12), 0 8px 24px rgb(0 0 0 / .08);
+
+    --scale-round-x: 1px;
+    --scale-round-y: 1px;
+}
+
+.pdf-page__skeleton,
+.pdf-page__canvas {
+    position: absolute;
+    inset: 0;
+}
+
+.pdf-page__canvas {
+    width: 100%;
+    height: 100%;
+}
+
+.pdf-page__num {
+    position: absolute;
+    z-index: 3;
+    right: var(--s-75);
+    bottom: var(--s-75);
+
+    padding: var(--s-50) var(--s-75);
+
+    border-radius: var(--radius-s);
+    background: rgb(0 0 0 / .55);
+    color: #fff !important;
+
+    pointer-events: none;
+}
+
+.pdf__error {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--s-100);
+
+    padding: var(--s-900) var(--s-300);
+
+    text-align: center;
+}
+
+.pdf__error > p:first-of-type {
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.pdf__error > p:nth-of-type(2) {
+    color: var(--color-text-2);
+}
+
+.pdf .textLayer {
+    position: absolute;
+    inset: 0;
+
+    overflow: clip;
+
+    line-height: 1;
+    text-align: initial;
+    -webkit-text-size-adjust: none;
+    text-size-adjust: none;
+
+    forced-color-adjust: none;
+
+    transform-origin: 0 0;
+
+    caret-color: CanvasText;
+
+    z-index: 1;
+
+    --min-font-size: 1;
+    --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+    --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+
+.pdf .textLayer :is(span, br) {
+    position: absolute;
+
+    color: transparent;
+
+    white-space: pre;
+
+    cursor: text;
+
+    transform-origin: 0 0;
+}
+
+.pdf .textLayer > :not(.markedContent),
+.pdf .textLayer .markedContent span:not(.markedContent) {
+    z-index: 1;
+
+    --font-height: 0;
+
+    font-size: calc(var(--text-scale-factor) * var(--font-height));
+
+    --scale-x: 1;
+    --rotate: 0deg;
+
+    transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.pdf .textLayer .markedContent {
+    display: contents;
+}
+.pdf .textLayer span.is-match {
+    background: rgb(255 196 0 / .45);
+    border-radius: 2px;
+}
+.pdf .textLayer ::selection {
+    background: rgb(0 110 255 / .28);
+}
+.pdf .textLayer .endOfContent {
+    display: block;
+
+    position: absolute;
+    inset: 100% 0 0;
+    z-index: 0;
+
+    cursor: default;
+    user-select: none;
+}
+.pdf .textLayer.selecting .endOfContent {
+    top: 0;
+}
+
+@media (max-width: 640px) {
+    .pdf {
+        height: 78vh;
+        min-height: 420px;
+    }
+
+    .pdf__group--end {
+        margin-left: 0;
+    }
+}

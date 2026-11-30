@@ -1,0 +1,13 @@
+**/node_modules
+backend/.venv
+backend/static
+backend/data
+backend/storages
+backend/media
+backend/app/seed_data.json
+frontend/public/images
+.env
+.env.*
+.idea
+**/__pycache__
+.git

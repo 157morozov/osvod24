@@ -1,0 +1,129 @@
+.lead-form {
+    display: grid;
+    gap: var(--s-200);
+
+    color: var(--color-text-1);
+}
+
+.lead-form__row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-200);
+}
+
+.lead-form__field {
+    display: flex;
+    flex-direction: column;
+
+    min-width: 0;
+
+    gap: var(--s-75);
+}
+
+.lead-form__field label {
+    font-size: .875rem;
+    font-weight: 500;
+}
+
+.lead-form__field > input,
+.lead-form__field > select {
+    width: 100%;
+    min-height: 48px;
+
+    padding: var(--s-100) var(--s-200);
+
+    border: 1px solid var(--color-control-border);
+    border-radius: var(--radius-m);
+    background: var(--color-background);
+    color: var(--color-text-1);
+
+    font-size: 1rem;
+}
+
+.lead-form input:focus-visible,
+.lead-form select:focus-visible,
+.lead-form button:focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 2px;
+}
+
+.lead-form__consent {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s-100);
+
+    line-height: 1.4;
+    font-size: .875rem;
+}
+
+.lead-form__consent input {
+    width: 18px;
+    height: 18px;
+
+    flex: 0 0 auto;
+
+    accent-color: var(--color-primary);
+}
+
+.lead-form__consent a {
+    color: var(--color-primary-text);
+
+    text-decoration: underline;
+}
+
+.lead-form__error {
+    color: var(--color-danger);
+
+    font-size: .875rem;
+}
+
+.lead-form altcha-widget {
+    --altcha-color-base: var(--color-background);
+    --altcha-color-base-content: var(--color-text-1);
+    --altcha-border-color: var(--color-control-border);
+
+    --altcha-max-width: 100%;
+    --altcha-padding: .625rem;
+    --altcha-checkbox-size: 18px;
+
+    display: block;
+
+    margin: 0;
+}
+
+:root[data-a11y="on"] .lead-form altcha-widget {
+    --altcha-checkbox-size: 24px;
+}
+
+:root[data-a11y="on"] .lead-form altcha-widget .altcha-checkbox input {
+    min-height: var(--altcha-checkbox-size);
+}
+
+@media (max-width: 560px) {
+    .lead-form__row {
+        grid-template-columns: 1fr;
+    }
+}
+
+.lead-form__success {
+    display: grid;
+    gap: var(--s-100);
+
+    padding: var(--s-300);
+
+    border-radius: var(--radius-m);
+    background: var(--color-primary-soft);
+    color: var(--color-text-1);
+}
+
+.lead-form__success strong {
+    font-size: 1.2rem;
+}
+
+.lead-form__success button {
+    justify-self: start;
+
+    color: var(--color-primary-text);
+
+    font-weight: 700;
+}

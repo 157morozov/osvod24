@@ -1,0 +1,137 @@
+.documents-page .public-page__head {
+    margin: var(--s-400) 0 var(--s-500);
+}
+
+.documents-page .public-page__head h1 {
+    font-size: clamp(1.875rem, 4vw, 3rem);
+    line-height: 1;
+    letter-spacing: -.025em;
+}
+
+.documents-page__group {
+    margin: calc(var(--s-300) + var(--s-50)) 0 calc(var(--s-500) + var(--s-50));
+}
+
+.documents-page__group h2 {
+    margin-bottom: var(--s-200);
+
+    font-size: 1.25rem;
+    line-height: 1.4;
+    letter-spacing: 0;
+}
+
+.documents-page__list {
+    border-top: 2px solid var(--color-text-1);
+}
+
+.documents-page__row {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--s-200);
+
+    min-height: 82px;
+
+    padding: var(--s-200) 0;
+
+    border-bottom: 1px solid var(--color-border-1);
+}
+
+.documents-page__icon {
+    display: grid;
+    place-items: center;
+
+    width: 48px;
+    height: 48px;
+
+    border: 1px solid var(--color-text-1);
+    border-radius: var(--radius-xs);
+    color: var(--color-text-1);
+}
+
+.documents-page__name {
+    color: var(--color-text-1);
+
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.5;
+}
+
+.documents-page__name:hover {
+    color: var(--color-accent-text);
+}
+
+.documents-page__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--s-75);
+}
+
+.documents-page__actions a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    min-width: 40px;
+    min-height: 40px;
+
+    gap: var(--s-75);
+
+    color: var(--color-text-1);
+}
+
+.documents-page__open {
+    padding: 0 var(--s-200);
+
+    border: 1px solid var(--color-border-1);
+    border-radius: var(--radius-s);
+
+    font-size: .875rem;
+    font-weight: 600;
+}
+
+.documents-page__actions a:hover {
+    color: var(--color-accent-text);
+    border-color: var(--color-accent);
+}
+
+.documents-page__empty {
+    display: grid;
+    justify-items: center;
+    gap: var(--s-200);
+
+    padding: var(--s-700) var(--s-300);
+
+    border-top: 2px solid var(--color-text-1);
+    color: var(--color-text-2);
+
+    text-align: center;
+}
+
+.documents-page__empty h2 {
+    color: var(--color-text-1);
+
+    font-size: 1.25rem;
+}
+
+.documents-page__empty p {
+    margin: 0;
+
+    color: var(--color-text-2);
+}
+
+@media (max-width: 640px) {
+    .documents-page__row {
+        grid-template-columns: 40px minmax(0, 1fr);
+    }
+
+    .documents-page__icon {
+        width: 40px;
+        height: 40px;
+    }
+
+    .documents-page__actions {
+        grid-column: 2;
+        justify-content: flex-start;
+    }
+}

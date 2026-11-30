@@ -1,0 +1,26 @@
+.reveal {
+    opacity: 0;
+
+    transform: translateY(var(--s-400));
+    transition: opacity 700ms var(--animation-ease), transform 700ms var(--animation-ease);
+}
+
+.reveal.is-in {
+    opacity: 1;
+
+    transform: none;
+}
+
+:root[data-a11y="on"] .reveal {
+    opacity: 1;
+
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .reveal {
+        opacity: 1;
+
+        transform: none;
+    }
+}

@@ -1,0 +1,94 @@
+.lead {
+    width: min(520px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+
+    margin: auto;
+    padding: 0;
+
+    overflow-y: auto;
+    overscroll-behavior: contain;
+
+    border: 1px solid var(--color-border-1);
+    border-radius: var(--radius-l);
+    background: var(--color-surface-1);
+    box-shadow: var(--shadow-2);
+    color: var(--color-text-1);
+}
+
+:where(.lead, .lead *, .lead *::before, .lead *::after) {
+    box-sizing: border-box;
+}
+
+.lead[open] {
+    animation: dialog-enter var(--animation-duration) var(--animation-ease);
+}
+
+@keyframes dialog-enter {
+    from {
+        opacity: 0;
+        transform: translateY(16px) scale(.98);
+    }
+}
+
+.lead::backdrop {
+    background: rgb(15 34 56 / .65);
+}
+
+.lead-wrapper {
+    padding: var(--s-300);
+}
+
+.lead-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-200);
+}
+
+.lead-header__title {
+    color: var(--color-text-1);
+
+    font-size: 1.5rem;
+    line-height: 1.2;
+    text-wrap: balance;
+}
+
+.lead-header__close {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+
+    width: 44px;
+    height: 44px;
+
+    border-radius: var(--radius-m);
+    color: var(--color-text-1);
+}
+
+.lead-header__close:hover {
+    background: var(--color-surface-2);
+}
+
+.lead-body__caption {
+    margin: var(--s-100) 0 var(--s-300);
+
+    color: var(--color-text-2);
+
+    font-size: .9375rem;
+    line-height: 1.5;
+}
+
+.lead .lead-form {
+    gap: var(--s-100);
+}
+
+.lead .lead-form__field > input,
+.lead .lead-form__field > select {
+    min-height: 44px;
+}
+
+@media (max-width: 640px) {
+    .lead .lead-form__row {
+        grid-template-columns: 1fr;
+    }
+}
