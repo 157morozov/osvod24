@@ -9,8 +9,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from ..content_structure import (
-    PAGE_SECTIONS, SITE_FIELDS, SVEDEN_TEMPLATES, clean_punctuation, clean_text_fields, course_lists,
-    project_sveden, read_page_sections, read_site, read_sveden,
+    DOCUMENT_CATEGORIES, PAGE_SECTIONS, SITE_FIELDS, SVEDEN_TEMPLATES, clean_punctuation, clean_text_fields, course_lists,
+    project_sveden, read_home_image, read_page_sections, read_privacy_texts, read_site, read_sveden,
 )
 from ..database import get_database
 from ..dependencies import get_current_user, simulated_latency
@@ -20,15 +20,6 @@ from ..settings import MEDIA_DIR
 public_router: APIRouter = APIRouter(dependencies=[Depends(simulated_latency)])
 admin_router: APIRouter = APIRouter(dependencies=[Depends(get_current_user)])
 
-DOCUMENT_CATEGORIES: tuple[tuple[str, str], ...] = (
-    ('charter', 'Устав'),
-    ('license', 'Лицензия'),
-    ('rules', 'Правила распорядка'),
-    ('local', 'Локальные акты'),
-    ('paid', 'Платные услуги'),
-    ('report', 'Отчёты'),
-    ('program', 'Программы'),
-)
 IMAGE_TYPES: dict[str, tuple[bytes, str]] = {
     'image/png': (b'\x89PNG\r\n\x1a\n', '.png'),
     'image/jpeg': (b'\xff\xd8\xff', '.jpg'),
@@ -131,8 +122,25 @@ def site(database: sqlite3.Connection = Depends(get_database)) -> dict[str, Any]
 @public_router.get('/categories')
 def categories(database: sqlite3.Connection = Depends(get_database)) -> list[dict[str, Any]]:
     return [dict(row) for row in database.execute(
-        'SELECT * FROM course_categories ORDER BY sort_order, code'
+        'SELECT code, title, hint, sort_order FROM course_categories ORDER BY sort_order, code'
     )]
+
+
+@public_router.get('/category-overrides')
+def category_overrides(database: sqlite3.Connection = Depends(get_database)) -> list[dict[str, Any]]:
+    return [dict(row) for row in database.execute(
+        'SELECT code, title, hint, sort_order FROM course_categories WHERE is_custom = 1 ORDER BY sort_order, code'
+    )]
+
+
+@public_router.get('/home-image')
+def home_image(database: sqlite3.Connection = Depends(get_database)) -> dict[str, str | None]:
+    return {'image': read_home_image(database)}
+
+
+@public_router.get('/privacy-texts')
+def privacy_texts(database: sqlite3.Connection = Depends(get_database)) -> dict[str, str]:
+    return read_privacy_texts(database)
 
 
 @public_router.get('/courses')
@@ -470,13 +478,13 @@ def update_category(
 ) -> dict[str, Any]:
     with database:
         cursor = database.execute(
-            'UPDATE course_categories SET title=?, hint=?, sort_order=? WHERE code=?',
+            'UPDATE course_categories SET title=?, hint=?, sort_order=?, is_custom=1 WHERE code=?',
             (payload.title, payload.hint, payload.sort_order, code),
         )
     if cursor.rowcount == 0:
         raise _not_found('Категория')
     return dict(database.execute(
-        'SELECT * FROM course_categories WHERE code = ?', (code,),
+        'SELECT code, title, hint, sort_order FROM course_categories WHERE code = ?', (code,),
     ).fetchone())
 
 

@@ -248,7 +248,7 @@ function Categories({data, run}) {
 }
 
 function HomePhoto({data, run}) {
-    const currentImage = data.home.find(section => section.section_key === "hero")?.content.image
+    const currentImage = data.home.image
     const [file, setFile] = useState(null)
     const [saving, setSaving] = useState(false)
 

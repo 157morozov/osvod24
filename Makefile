@@ -9,10 +9,10 @@ install:
 build:
 	cd frontend && npm run build
 
-test-api:
+test-api: build
 	cd backend && .venv/bin/python -m unittest tests.test_content_api -v
 
-dev-api:
+dev-api: build
 	cd backend && API_DELAY_MS=600 .venv/bin/uvicorn app.main:app --reload --port 8080
 
 dev-web:

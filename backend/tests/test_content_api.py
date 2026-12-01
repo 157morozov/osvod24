@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+from html import escape
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import quote, urlsplit
@@ -98,6 +99,7 @@ class ContentApiIntegrationTest(unittest.TestCase):
                 'API_DELAY_MS': '0',
                 'OSVOD_DEMO': '1',
             })
+            from app.content_structure import INTERFACE
             from app.database import connect, init_database
             from app.main import app
             from app.security import hash_password
@@ -170,11 +172,12 @@ class ContentApiIntegrationTest(unittest.TestCase):
             sveden_html = client.expect(200, 'GET', '/sveden/common', user_agent='Googlebot').decode()
             self.assertIn(f'href="{original_site["vk"]}"', contact_html)
             self.assertIn(f'href="{original_site["vk"]}"', sveden_html)
-            self.assertIn('<dt>Группа ВКонтакте</dt>', contact_html)
+            self.assertIn(f'<dt>{escape(INTERFACE["contacts"]["vkLabel"])}</dt>', contact_html)
             self.assertNotIn('<dt>ОГРН</dt>', contact_html)
             home_html = client.expect(200, 'GET', '/', user_agent='Googlebot').decode()
-            self.assertIn('<h2>Направления: Чему можно научиться</h2>', home_html)
-            self.assertIn('<h2>Популярные программы: Права ГИМС и профессии речного флота</h2>', home_html)
+            for key in ('directions', 'popular'):
+                self.assertIn(f'<h2>{escape(INTERFACE["home"][key]["title"])}</h2>', home_html)
+            self.assertEqual(client.expect(200, 'GET', '/api/public/home-image'), {'image': None})
             self.assertIn('Тестовый документ', client.expect(200, 'GET', '/api/public/documents')[0]['text_content'])
             from app.routes_config import SVEDEN_SECTIONS
             for code, _ in SVEDEN_SECTIONS:
@@ -199,15 +202,17 @@ class ContentApiIntegrationTest(unittest.TestCase):
             texts = {section['section_key']: section['content']['text'] for section in policy}
             texts[policy[0]['section_key']] = 'Обновлённый текст политики (тест).'
             saved_policy = client.expect(200, 'PUT', '/api/admin/pages/privacy-policy', texts)
+            self.assertEqual(client.expect(200, 'GET', '/api/public/privacy-texts'), texts)
             self.assertEqual([section['content']['title'] for section in saved_policy],
                              [section['content']['title'] for section in policy])
             self.assertIn('Обновлённый текст политики (тест).',
                           client.expect(200, 'GET', '/privacy-policy', user_agent='Googlebot').decode())
             client.expect(422, 'PUT', '/api/admin/pages/privacy-policy', {**texts, 'new-section': 'Нет'})
             original_category = client.expect(200, 'GET', '/api/public/categories')[0]
-            client.expect(200, 'PUT', f"/api/admin/categories/{original_category['code']}",
-                          {'title': 'Маломерные суда (тест)', 'hint': 'Проверка', 'sort_order': 0})
-            self.assertEqual(client.expect(200, 'GET', '/api/public/categories')[0]['title'], 'Маломерные суда (тест)')
+            self.assertEqual(client.expect(200, 'GET', '/api/public/category-overrides'), [])
+            changed_direction = client.expect(200, 'PUT', f"/api/admin/categories/{original_category['code']}",
+                                              {'title': 'Направление (тест)', 'hint': 'Проверка', 'sort_order': 0})
+            self.assertEqual(client.expect(200, 'GET', '/api/public/category-overrides'), [changed_direction])
 
             document = client.expect(201, 'POST', '/api/admin/documents',
                                      {'title': 'Правила проверки', 'category_code': 'rules'})
@@ -317,12 +322,15 @@ class ContentApiIntegrationTest(unittest.TestCase):
             client.expect(422, 'PUT', '/api/admin/home/image', {'image': image['url'], 'title': 'Чужой заголовок'})
             client.expect(422, 'PUT', '/api/admin/home/image', {'image': '/media/images/unknown.png'})
             client.expect(200, 'PUT', '/api/admin/home/image', {'image': image['url']})
+            self.assertEqual(client.expect(200, 'GET', '/api/public/home-image'), {'image': image['url']})
             client.expect(405, 'PUT', '/api/admin/pages/home/faq',
                           {'content': {'title': 'Другой заголовок'}, 'sort_order': 15})
             home_html = client.expect(200, 'GET', '/', user_agent='YandexBot').decode()
-            self.assertIn('Права на катер', home_html)
-            self.assertLess(home_html.index('Чему можно научиться'), home_html.index('Частые вопросы'))
-            self.assertIn('Права на катер', client.expect(200, 'GET', '/html').decode())
+            hero_title = INTERFACE['home']['hero']['title'][0]
+            self.assertIn(escape(hero_title), home_html)
+            self.assertLess(home_html.index(escape(INTERFACE['home']['directions']['title'])),
+                            home_html.index(escape(INTERFACE['home']['faq']['title'])))
+            self.assertIn(escape(hero_title), client.expect(200, 'GET', '/html').decode())
             chosen_license = client.expect(201, 'POST', '/api/admin/documents',
                                             {'title': 'Разрешение на обучение (тест)', 'category_code': 'license'})
             client.expect(200, 'PUT', '/api/admin/site', {
@@ -390,7 +398,7 @@ print(json.dumps({'phone': phone, 'price': course['price'], 'document_id': docum
             self.assertEqual(persisted['price'], 2400)
             self.assertEqual(persisted['document_id'], document['id'])
             self.assertIn('Пункт 1:', persisted['document_text'])
-            self.assertEqual(persisted['hero']['title'][0], 'Права на катер')
+            self.assertEqual(persisted['hero']['title'][0], hero_title)
             self.assertEqual(persisted['hero']['image'], image['url'])
             self.assertNotEqual(original_site['phone'], persisted['phone'])
 
@@ -441,10 +449,11 @@ print(json.dumps({'phone': phone, 'price': course['price'], 'document_id': docum
             home = client.expect(200, 'GET', '/api/public/pages/home')
             self.assertEqual([section['section_key'] for section in home],
                              ['hero', 'facts', 'directions', 'popular', 'tagline', 'steps', 'links', 'faq', 'cta'])
-            self.assertEqual(home[0]['content']['title'][0], 'Права на катер')
+            self.assertEqual(home[0]['content']['title'][0], hero_title)
             self.assertEqual(home[0]['content']['image'], image['url'])
             self.assertEqual(client.expect(200, 'GET', '/api/public/pages/contacts')[0]['content']['title'],
-                             'Запись на обучение')
+                             INTERFACE['contacts']['title'])
+            self.assertEqual(client.expect(200, 'GET', '/api/public/category-overrides'), [changed_direction])
             self.assertEqual(client.expect(200, 'GET', f'/api/public/documents/{seeded_slug}')['text_content'],
                              'Полный текст, введённый администратором (тест)')
             with connect() as database:

@@ -32,8 +32,8 @@ export function LinkedLogo() {
         >
             <Logo/>
             <div className="linked-logo__content">
-                <span className="linked-logo__title font-bold">ОСВОД 24</span>
-                <span className="linked-logo__caption">Учебный центр водного транспорта</span>
+                <span className="linked-logo__title font-bold" data-copy="logo.brand">ОСВОД 24</span>
+                <span className="linked-logo__caption" data-copy="logo.tagline">Учебный центр водного транспорта</span>
             </div>
         </Link>
     )

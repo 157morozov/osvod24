@@ -9,6 +9,8 @@ import {useLead} from "../../../components/ui/LeadDialog.jsx"
 import {usePublicBundle} from "../../../scripts/usePublicData.js"
 import NotFound from "../../not-found/page.jsx"
 
+import {resolveDirections} from "../directions.jsx"
+
 import "./style.css"
 
 const formatPrice = value => value > 0 ? `${new Intl.NumberFormat("ru-RU").format(value)} ₽` : "По запросу"
@@ -16,9 +18,9 @@ const formatPrice = value => value > 0 ? `${new Intl.NumberFormat("ru-RU").forma
 export default function Course() {
     const {slug} = useParams()
     const lead = useLead()
-    const {data, error, loading, retry} = usePublicBundle([`/courses/${encodeURIComponent(slug)}`, "/categories", "/courses", "/faq", "/site"])
+    const {data, error, loading, retry} = usePublicBundle([`/courses/${encodeURIComponent(slug)}`, "/category-overrides", "/courses", "/faq", "/site"])
     const course = data?.[0]
-    const categories = data?.[1] || []
+    const categories = resolveDirections(data?.[1])
     const allCourses = data?.[2] || []
     const faq = data?.[3] || []
     const site = data?.[4] || {}

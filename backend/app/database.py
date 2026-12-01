@@ -3,10 +3,11 @@ import time
 import json
 from collections.abc import Iterator
 from contextlib import closing
+from hashlib import sha256
 from pathlib import Path
 from typing import Optional
 
-from .content_structure import CONTENT_DEFAULTS
+from .content_structure import DEFAULT_SITE_FIELDS, INTERFACE
 from .slugs import unique_slug
 
 from .settings import (
@@ -34,7 +35,8 @@ CREATE TABLE IF NOT EXISTS course_categories (
     code TEXT PRIMARY KEY,
     title TEXT NOT NULL,
     hint TEXT NOT NULL DEFAULT '',
-    sort_order INTEGER NOT NULL DEFAULT 0
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_custom INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS courses (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -132,6 +134,29 @@ _TEST_DOCUMENT_TEXT = (
 )
 _OLD_BUDGET_PLACEHOLDER = 'План финансово-хозяйственной деятельности будет загружен администратором.'
 
+# Отпечатки исходных значений для переноса баз, созданных до поля is_custom.
+_LEGACY_DIRECTION_DEFAULTS = {
+    'gims': 'c64af902c68f86dae18e4b02f0fa9ebff4cf123b114f01b0a8df9e5533739c68',
+    'river': '6910b15776c07f75e85f57aabb1feca606852e92002d024362ebf59ab2abfb3b',
+    'special': '022dd26aaabe3ca445aedf6cb535f6faa3e4d1b4b8867a682fdd9873709a9029',
+}
+
+
+def _sync_course_categories(connection: sqlite3.Connection) -> None:
+    columns = {row['name'] for row in connection.execute('PRAGMA table_info(course_categories)')}
+    if 'is_custom' not in columns:
+        connection.execute('ALTER TABLE course_categories ADD COLUMN is_custom INTEGER NOT NULL DEFAULT 0')
+        for row in connection.execute('SELECT code, title, hint, sort_order FROM course_categories').fetchall():
+            fingerprint = sha256('\0'.join((row['title'], row['hint'], str(row['sort_order']))).encode()).hexdigest()
+            if fingerprint != _LEGACY_DIRECTION_DEFAULTS.get(row['code']):
+                connection.execute('UPDATE course_categories SET is_custom = 1 WHERE code = ?', (row['code'],))
+    connection.executemany(
+        '''INSERT INTO course_categories (code, title, hint, sort_order) VALUES (?, ?, ?, ?)
+           ON CONFLICT(code) DO UPDATE SET title=excluded.title, hint=excluded.hint, sort_order=excluded.sort_order
+           WHERE course_categories.is_custom = 0''',
+        ((item['code'], item['title'], item['hint'], index) for index, item in enumerate(INTERFACE['directions'])),
+    )
+
 
 def _seed_page_sections(connection: sqlite3.Connection, seed: dict) -> None:
     for page_key, sections in seed.get('pageSections', {}).items():
@@ -206,11 +231,7 @@ def _seed_database(connection: sqlite3.Connection) -> None:
     if not DEMO_DATA:
         connection.executemany(
             'INSERT OR IGNORE INTO site_settings (key, value_json) VALUES (?, ?)',
-            ((key, json.dumps(value, ensure_ascii=False)) for key, value in CONTENT_DEFAULTS['org'].items()),
-        )
-        connection.executemany(
-            'INSERT OR IGNORE INTO course_categories (code, title, hint, sort_order) VALUES (?, ?, ?, ?)',
-            ((item['id'], item['title'], item['hint'], index) for index, item in enumerate(CONTENT_DEFAULTS['categories'])),
+            ((key, json.dumps(value, ensure_ascii=False)) for key, value in DEFAULT_SITE_FIELDS.items()),
         )
         return
 
@@ -358,6 +379,7 @@ def init_database(
                     connection.execute('PRAGMA journal_mode = WAL')
 
                 connection.executescript(SCHEMA)
+                _sync_course_categories(connection)
                 document_columns = {row['name'] for row in connection.execute('PRAGMA table_info(documents)')}
                 if 'text_content' not in document_columns:
                     connection.execute("ALTER TABLE documents ADD COLUMN text_content TEXT NOT NULL DEFAULT ''")

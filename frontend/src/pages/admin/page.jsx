@@ -26,7 +26,7 @@ async function fetchContent() {
     const [site, categories, courses, documentCategories, documents, faq, home, privacy] = await Promise.all([
         api("/public/site"), api("/public/categories"), api("/public/courses"),
         api("/public/document-categories"), api("/public/documents"),
-        api("/public/faq"), api("/public/pages/home"), api("/public/pages/privacy-policy"),
+        api("/public/faq"), api("/public/home-image"), api("/public/pages/privacy-policy"),
     ])
     return {site, categories, courses, documentCategories, documents, faq, home, privacy}
 }

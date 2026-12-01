@@ -1,7 +1,9 @@
 from dataclasses import dataclass
 from typing import Optional
 
-SITE_NAME: str = 'ОСВОД 24'
+from .content_structure import INTERFACE
+
+SITE_NAME: str = INTERFACE['logo']['brand']
 HOME_PATH: str = '/'
 LOGIN_PATH: str = '/admin/login'
 
@@ -20,22 +22,10 @@ class Page:
     guest_only: bool = False
 
 
-SVEDEN_SECTIONS: tuple[tuple[str, str], ...] = (
-    ('common', 'Основные сведения'),
-    ('struct', 'Структура и органы управления образовательной организацией'),
-    ('document', 'Документы'),
-    ('education', 'Образование'),
-    ('eduStandarts', 'Образовательные стандарты и требования'),
-    ('managers', 'Руководство'),
-    ('employees', 'Педагогический состав'),
-    ('objects', 'Материально-техническое обеспечение и оснащенность образовательного процесса. Доступная среда'),
-    ('paid_edu', 'Платные образовательные услуги'),
-    ('budget', 'Финансово-хозяйственная деятельность'),
-    ('vacant', 'Вакантные места для приема (перевода) обучающихся'),
-    ('grants', 'Стипендии и меры поддержки обучающихся'),
-    ('inter', 'Международное сотрудничество'),
-    ('catering', 'Организация питания в образовательной организации'),
+SVEDEN_SECTIONS: tuple[tuple[str, str], ...] = tuple(
+    (code, section['title']) for code, section in INTERFACE['sveden']['sections'].items()
 )
+NAVIGATION_LABELS = INTERFACE['navigation']
 
 PAGES: tuple[Page, ...] = (
     Page(
@@ -43,14 +33,14 @@ PAGES: tuple[Page, ...] = (
         component='Home',
         title='Учебный центр на водном транспорте',
         nav=True,
-        nav_title='Главная',
+        nav_title=NAVIGATION_LABELS['/'],
     ),
     Page(
         path='/courses',
         component='Courses',
-        title='Каталог курсов',
+        title=INTERFACE['catalog']['title'],
         nav=True,
-        nav_title='Обучение',
+        nav_title=NAVIGATION_LABELS['/courses'],
     ),
     Page(
         path='/courses/{slug}',
@@ -60,8 +50,9 @@ PAGES: tuple[Page, ...] = (
     Page(
         path='/documents',
         component='Documents',
-        title='Документы',
+        title=INTERFACE['documents']['title'],
         nav=True,
+        nav_title=NAVIGATION_LABELS['/documents'],
     ),
     Page(
         path='/documents/{slug}',
@@ -71,9 +62,9 @@ PAGES: tuple[Page, ...] = (
     Page(
         path='/sveden',
         component='Sveden',
-        title='Сведения об образовательной организации',
+        title=INTERFACE['sveden']['title'],
         nav=True,
-        nav_title='Сведения об ОО',
+        nav_title=NAVIGATION_LABELS['/sveden'],
     ),
     *(
         Page(
@@ -86,13 +77,14 @@ PAGES: tuple[Page, ...] = (
     Page(
         path='/contacts',
         component='Contacts',
-        title='Контакты',
+        title=INTERFACE['contacts']['pageTitle'],
         nav=True,
+        nav_title=NAVIGATION_LABELS['/contacts'],
     ),
     Page(
         path='/privacy-policy',
         component='PrivacyPolicy',
-        title='Политика обработки персональных данных',
+        title=INTERFACE['privacy']['title'],
     ),
     Page(
         path='/admin/login',

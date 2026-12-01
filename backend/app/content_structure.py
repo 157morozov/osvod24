@@ -6,15 +6,40 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+from .settings import STATIC_DIR
 
-CONTENT_DEFAULTS = json.loads(Path(__file__).with_name('content_defaults.json').read_text(encoding='utf-8'))
-PAGE_SECTIONS = CONTENT_DEFAULTS['pageSections']
-SVEDEN_TEMPLATES = CONTENT_DEFAULTS['sveden']
-MAP_POINT = '92.881372,55.980641'
+
+def _read_interface() -> dict[str, Any]:
+    path: Path = STATIC_DIR / 'page-content.json'
+    try:
+        return json.loads(path.read_text(encoding='utf-8'))
+    except FileNotFoundError as error:
+        raise RuntimeError(f'Нет сборки текстов страниц: {path}. Выполните make build.') from error
+
+
+INTERFACE = _read_interface()
+PAGE_SECTIONS = {
+    'home': [
+        {'key': key, 'content': content, 'sort_order': index * 10}
+        for index, (key, content) in enumerate(INTERFACE['home'].items())
+    ],
+    'contacts': [{'key': 'intro', 'content': INTERFACE['contacts'], 'sort_order': 0}],
+    'privacy-policy': [
+        {'key': section['key'], 'content': {'title': section['title'], 'text': section['text']}, 'sort_order': index}
+        for index, section in enumerate(INTERFACE['privacy']['sections'])
+    ],
+}
+SVEDEN_TEMPLATES = {code: section['blocks'] for code, section in INTERFACE['sveden']['sections'].items()}
+DOCUMENT_CATEGORIES = tuple((item['code'], item['title']) for item in INTERFACE['documents']['categories'])
 SITE_FIELDS = frozenset({
     'fullName', 'shortName', 'regDate', 'ogrn', 'founders', 'city', 'address',
     'classAddress', 'phone', 'max', 'email', 'emails', 'vk', 'hours', 'license',
 })
+DEFAULT_SITE_FIELDS = dict.fromkeys(sorted(SITE_FIELDS), '') | {
+    'founders': [],
+    'emails': [],
+    'license': {'number': '', 'issuer': '', 'docId': None},
+}
 COURSE_LIST_TITLES = (
     'Требования к слушателям',
     'Документы для зачисления',
@@ -36,28 +61,34 @@ def clean_text_fields(value: Any) -> Any:
     return value
 
 
+def read_home_image(database: sqlite3.Connection) -> str | None:
+    row = database.execute(
+        "SELECT content_json FROM page_sections WHERE page_key = 'home' AND section_key = 'hero'"
+    ).fetchone()
+    image = json.loads(row['content_json']).get('image') if row else None
+    return image if isinstance(image, str) and image.startswith('/media/images/') else None
+
+
+def read_privacy_texts(database: sqlite3.Connection) -> dict[str, str]:
+    texts = {}
+    for row in database.execute("SELECT section_key, content_json FROM page_sections WHERE page_key = 'privacy-policy'"):
+        text = json.loads(row['content_json']).get('text')
+        if isinstance(text, str):
+            texts[row['section_key']] = clean_punctuation(text)
+    return texts
+
+
 def read_page_sections(database: sqlite3.Connection, page_key: str) -> list[dict[str, Any]]:
-    stored = {}
-    if page_key in {'home', 'privacy-policy'}:
-        stored = {
-            row['section_key']: json.loads(row['content_json'])
-            for row in database.execute(
-                'SELECT section_key, content_json FROM page_sections WHERE page_key = ?',
-                (page_key,),
-            )
-        }
+    image = read_home_image(database) if page_key == 'home' else None
+    privacy_texts = read_privacy_texts(database) if page_key == 'privacy-policy' else {}
     sections = []
     for template in PAGE_SECTIONS.get(page_key, []):
         key = template['key']
         content = dict(template['content'])
-        if page_key == 'home' and key == 'hero':
-            image = stored.get(key, {}).get('image')
-            if isinstance(image, str) and image.startswith('/media/images/'):
-                content['image'] = image
-        elif page_key == 'privacy-policy':
-            saved_text = stored.get(key, {}).get('text')
-            if isinstance(saved_text, str):
-                content['text'] = clean_punctuation(saved_text)
+        if key == 'hero' and image:
+            content['image'] = image
+        elif key in privacy_texts:
+            content['text'] = privacy_texts[key]
         sections.append({'section_key': key, 'content': content, 'sort_order': template['sort_order']})
     return sections
 
@@ -67,13 +98,12 @@ def read_site(database: sqlite3.Connection) -> dict[str, Any]:
         row['key']: json.loads(row['value_json'])
         for row in database.execute('SELECT key, value_json FROM site_settings')
     }
-    site['brand'] = CONTENT_DEFAULTS['org']['brand']
-    site['tagline'] = CONTENT_DEFAULTS['org']['tagline']
+    site.update(INTERFACE['logo'])
     phone = re.sub(r'[^\d+]', '', site.get('phone', ''))
     if len(phone) == 11 and phone.startswith('8'):
         phone = '+7' + phone[1:]
     site['phoneHref'] = f'tel:{phone}' if phone else ''
-    site['mapPoint'] = MAP_POINT
+    site['mapPoint'] = INTERFACE['contacts']['mapPoint']
     license_data = site.get('license') or {}
     document = database.execute(
         "SELECT slug FROM documents WHERE id = ? AND category_code = 'license'",
@@ -106,13 +136,17 @@ def project_sveden(code: str, stored: list[dict[str, Any]]) -> list[dict[str, An
         source = saved.get(kind, block)
         if kind == 'fields':
             fields = source.get('items')
+            fields = fields if isinstance(fields, list) else []
             values = {
                 field.get('prop') or field.get('label'): field.get('value')
-                for field in (fields if isinstance(fields, list) else [])
+                for field in fields
                 if isinstance(field, dict) and isinstance(field.get('prop') or field.get('label'), str)
             }
+            unnamed = [field for field in fields if isinstance(field, dict) and not field.get('prop')]
             for field in block['items']:
                 value = values.get(field.get('prop') or field['label'])
+                if value is None and not field.get('prop') and len(unnamed) == 1:
+                    value = unnamed[0].get('value')
                 if isinstance(value, str):
                     field['value'] = value
         elif kind == 'text' and isinstance(source.get('text'), str):

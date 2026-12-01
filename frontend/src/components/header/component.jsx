@@ -92,22 +92,12 @@ function UtilityBar() {
 
 function HeaderNav({items, label, onClick}) {
     return (
-        <nav
-            className="header-nav"
-            aria-label={label}
-        >
-            {items.map((route, index) => (
-                <NavLink
-                    key={route.path}
-                    to={route.path}
-                    end={route.path === "/"}
-                    className="header-nav__link"
-                    style={{"--i": index}}
-                    onClick={onClick}
-                >
-                    {route.nav_title}
-                </NavLink>
-            ))}
+        <nav className="header-nav" aria-label={label}>
+            {items.some(route => route.path === "/") && <NavLink to="/" end className="header-nav__link" style={{"--i": 0}} onClick={onClick} data-copy="navigation./">Главная</NavLink>}
+            {items.some(route => route.path === "/courses") && <NavLink to="/courses" className="header-nav__link" style={{"--i": 1}} onClick={onClick} data-copy="navigation./courses">Обучение</NavLink>}
+            {items.some(route => route.path === "/documents") && <NavLink to="/documents" className="header-nav__link" style={{"--i": 2}} onClick={onClick} data-copy="navigation./documents">Документы</NavLink>}
+            {items.some(route => route.path === "/sveden") && <NavLink to="/sveden" className="header-nav__link" style={{"--i": 3}} onClick={onClick} data-copy="navigation./sveden">Сведения об ОО</NavLink>}
+            {items.some(route => route.path === "/contacts") && <NavLink to="/contacts" className="header-nav__link" style={{"--i": 4}} onClick={onClick} data-copy="navigation./contacts">Контакты</NavLink>}
         </nav>
     )
 }

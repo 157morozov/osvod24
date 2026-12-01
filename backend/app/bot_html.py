@@ -5,7 +5,10 @@ from typing import Any, Optional
 
 from starlette.responses import HTMLResponse
 
-from .content_structure import clean_text_fields, course_lists, read_page_sections, read_site as _site, read_sveden
+from .content_structure import (
+    DOCUMENT_CATEGORIES, INTERFACE, clean_text_fields, course_lists,
+    read_page_sections, read_site as _site, read_sveden,
+)
 from .routes_config import Page, SVEDEN_SECTIONS
 from .settings import PUBLIC_BASE_URL
 
@@ -46,10 +49,6 @@ def _price(value: Any) -> str:
     return f'{int(value):,} ₽'.replace(',', ' ') if value else 'По запросу'
 
 
-def _section_title(content: dict[str, Any]) -> str:
-    return ': '.join(str(part) for part in (content.get('eyebrow'), content.get('title')) if part)
-
-
 def _unique_record_title(database: sqlite3.Connection, table: str, row: sqlite3.Row) -> str:
     rank = database.execute(
         f'SELECT COUNT(*) FROM {table} WHERE title = ? AND id <= ?',
@@ -86,20 +85,20 @@ def _render_home(database: sqlite3.Connection, site: dict[str, Any], explicit: b
         content: dict[str, Any] = section['content']
         if key == 'facts':
             if content.get('items'):
-                body.append('<section><h2>Преимущества обучения</h2><ul>' + ''.join(
+                body.append('<section>' + _tag('h2', content['title']) + '<ul>' + ''.join(
                     f'<li><strong>{_text(item.get("title"))}</strong> - {_text(item.get("text"))}</li>'
                     for item in content['items']) + '</ul></section>')
         elif key == 'directions':
             categories = database.execute('SELECT * FROM course_categories ORDER BY sort_order, code').fetchall()
             if categories:
-                body.append('<section>' + _tag('h2', _section_title(content)) + _tag('p', content.get('text')))
+                body.append('<section>' + _tag('h2', content['title']) + _tag('p', content.get('text')))
                 body.append('<ul>' + ''.join(
                     f'<li>{_a("/courses?cat=" + category["code"], category["title"], explicit)}'
                     f' - {_text(category["hint"])}</li>' for category in categories) + '</ul></section>')
         elif key == 'popular':
             courses = [row for row in _courses(database) if row['popular']][:5]
-            body.append('<section>' + _tag('h2', _section_title(content)) +
-                        (_course_list(courses, explicit) if courses else '<p>Пока нет популярных программ.</p>') +
+            body.append('<section>' + _tag('h2', content['title']) +
+                        (_course_list(courses, explicit) if courses else _tag('p', content['empty'])) +
                         '</section>')
         elif key == 'tagline':
             if content.get('lines'):
@@ -132,17 +131,19 @@ def _render_home(database: sqlite3.Connection, site: dict[str, Any], explicit: b
 
 
 def _render_courses(database: sqlite3.Connection, explicit: bool, category_filter: str = '') -> str:
+    content = INTERFACE['catalog']
     categories = database.execute('SELECT * FROM course_categories ORDER BY sort_order, code').fetchall()
-    visible = [course for course in _courses(database)
+    courses = _courses(database)
+    visible = [course for course in courses
                if not category_filter or course['category_code'] == category_filter]
-    nav = '<nav><ul><li>' + _a('/courses', 'Все программы', explicit) + '</li>' + ''.join(
+    nav = '<nav><ul><li>' + _a('/courses', content['all'], explicit) + '</li>' + ''.join(
         '<li>' + _a('/courses?cat=' + category['code'], category['title'], explicit) + '</li>'
         for category in categories) + '</ul></nav>'
-    body = '<h1>Каталог обучения</h1>' + nav
+    body = _tag('h1', content['title']) + nav
     if visible:
         body += _course_list(visible, explicit)
     else:
-        body += '<h2>В этом направлении пока нет программ</h2>'
+        body += _tag('h2', content['emptyDirection'] if courses else content['empty'])
     return body
 
 
@@ -177,16 +178,20 @@ def _render_course(database: sqlite3.Connection, slug: str, explicit: bool) -> O
     related = database.execute('SELECT * FROM courses WHERE category_code = ? AND id != ? ORDER BY sort_order LIMIT 3', (course['category_code'], course['id'])).fetchall()
     if related:
         body.append('<section><h2>Другие программы направления</h2>' + _course_list(related, explicit) + '</section>')
-    body.append(_a('/contacts', 'Запись на обучение', explicit))
+    body.append(_a('/contacts', INTERFACE['contacts']['title'], explicit))
     return course['title'], ''.join(body)
 
 
 def _render_documents(database: sqlite3.Connection, explicit: bool) -> str:
-    from .api.content import DOCUMENT_CATEGORIES
+    content = INTERFACE['documents']
     documents = _documents(database)
-    return '<h1>Документы</h1><p>Официальные документы учебного центра.</p>' + ''.join(
-        '<section>' + _tag('h2', title) + _document_list([document for document in documents if document['category_code'] == code], explicit) + '</section>'
-        for code, title in DOCUMENT_CATEGORIES if any(document['category_code'] == code for document in documents)
+    body = _tag('h1', content['title'])
+    if not documents:
+        return body + _tag('h2', content['empty'])
+    return body + ''.join(
+        '<section>' + _tag('h2', title) + _document_list(group, explicit) + '</section>'
+        for code, title in DOCUMENT_CATEGORIES
+        if (group := [item for item in documents if item['category_code'] == code])
     )
 
 
@@ -212,7 +217,8 @@ def _render_document(database: sqlite3.Connection, slug: str, explicit: bool) ->
 
 
 def _render_sveden(database: sqlite3.Connection, code: Optional[str], site: dict[str, Any], explicit: bool) -> tuple[str, str]:
-    title = 'Сведения об образовательной организации'
+    content = INTERFACE['sveden']
+    title = content['title']
     nav = '<nav><ul>' + ''.join(f'<li>{_a("/sveden/" + slug, label, explicit)}</li>' for slug, label in SVEDEN_SECTIONS) + '</ul></nav>'
     if code is None:
         return title, _tag('h1', title) + nav
@@ -243,7 +249,7 @@ def _render_sveden(database: sqlite3.Connection, code: Optional[str], site: dict
         elif kind == 'fields':
             fields = ''.join(f'<dt>{_text(item.get("label"))}</dt><dd itemprop="{_text(item.get("prop"))}">{_text(item.get("value"))}</dd>' for item in block.get('items', []))
             if code == 'common' and site.get('vk') and not vk_added:
-                fields += '<dt>Группа ВКонтакте</dt><dd>' + _a(site['vk'], site['vk'].removeprefix('https://').removeprefix('http://')) + '</dd>'
+                fields += _tag('dt', INTERFACE['sveden']['vkLabel']) + '<dd>' + _a(site['vk'], site['vk'].removeprefix('https://').removeprefix('http://')) + '</dd>'
                 vk_added = True
             content.append('<dl>' + fields + '</dl>')
         elif kind == 'list':
@@ -255,41 +261,46 @@ def _render_sveden(database: sqlite3.Connection, code: Optional[str], site: dict
         body.append('<section>' + ''.join(content) + '</section>')
         visible_count += 1
     if not visible_count:
-        body.append('<p>В этом разделе пока нет сведений.</p>')
+        body.append(_tag('p', INTERFACE['sveden']['empty']))
     return label, ''.join(body)
 
 
-def _render_contacts(database: sqlite3.Connection, site: dict[str, Any]) -> str:
-    content = next((item['content'] for item in _sections(database, 'contacts') if item['key'] == 'intro'), {})
+def _render_contacts(site: dict[str, Any]) -> str:
+    content = INTERFACE['contacts']
     fields = [
-        ('Телефон и Max', site.get('phone'), f'Max: {site["max"]}' if site.get('max') else ''),
-        ('Группа ВКонтакте', site.get('vk'), ''),
-        ('Электронная почта', site.get('email'), ', '.join(email for email in site.get('emails', []) if email != site.get('email'))),
-        ('Режим работы', site.get('hours'), content.get('hoursNote')),
-        ('Офис', site.get('address'), content.get('officeNote')),
-        ('Учебный класс', site.get('classAddress'), content.get('classNote')),
+        (content['phoneLabel'], site.get('phone'), f'Max: {site["max"]}' if site.get('max') else ''),
+        (content['vkLabel'], site.get('vk'), ''),
+        (content['emailLabel'], site.get('email'), ', '.join(email for email in site.get('emails', []) if email != site.get('email'))),
+        (content['hoursLabel'], site.get('hours'), content.get('hoursNote')),
+        (content['officeLabel'], site.get('address'), content.get('officeNote')),
+        (content['classLabel'], site.get('classAddress'), content.get('classNote')),
     ]
-    body = ['<h1>Контакты</h1><dl>']
+    body = [_tag('h1', content['pageTitle']) + '<dl>']
     for label, value, note in fields:
         if value:
-            displayed_value = _a(value, value.removeprefix('https://').removeprefix('http://')) if label == 'Группа ВКонтакте' else _text(value)
+            displayed_value = _a(value, value.removeprefix('https://').removeprefix('http://')) if label == content['vkLabel'] else _text(value)
             body.append(f'<dt>{_text(label)}</dt><dd>{displayed_value}' +
                         (f' - {_text(note)}' if note else '') + '</dd>')
     body.append('</dl>')
-    body.append(_a(f'https://yandex.ru/maps/?ll={site["mapPoint"]}&z=15',
-                   'Открыть в Яндекс Картах', False))
-    body.append('<section>' + _tag('h2', content.get('title')) + '<p>' +
-                _text(content.get('beforePhone')) + ' ' + _text(site.get('phone')) + ' ' +
-                _text(content.get('beforeEmail')) + ' ' + _text(site.get('email')) + '. ' +
-                _text(content.get('afterEmail')) + '</p></section>')
+    body.append(_a(f'https://yandex.ru/maps/?ll={content["mapPoint"]}&z=15', content['mapLink']))
+    phone, email = site.get('phone'), site.get('email')
+    contact = []
+    if phone:
+        contact.extend((content['beforePhone'], phone))
+    if email:
+        contact.extend((content['beforeEmail'] if phone else content['emailOnly'], email))
+    intro = ' '.join(contact) + '.' if contact else content['noContacts']
+    body.append('<section>' + _tag('h2', content['title']) +
+                _tag('p', f'{intro} {content["afterEmail"]}') + '</section>')
     return ''.join(body)
 
 
 def _render_privacy(database: sqlite3.Connection, explicit: bool) -> str:
-    body = '<h1>Политика обработки персональных данных</h1>' + ''.join('<section>' + _tag('h2', f'{index + 1}. {item["content"].get("title", "")}') + _tag('p', item['content'].get('text')) + '</section>' for index, item in enumerate(_sections(database, 'privacy-policy')))
-    document = database.execute('SELECT slug FROM documents WHERE title = ?', ('Политика обработки персональных данных',)).fetchone()
+    content = INTERFACE['privacy']
+    body = _tag('h1', content['title']) + ''.join('<section>' + _tag('h2', f'{index + 1}. {item["content"].get("title", "")}') + _tag('p', item['content'].get('text')) + '</section>' for index, item in enumerate(_sections(database, 'privacy-policy')))
+    document = database.execute('SELECT slug FROM documents WHERE title = ?', (content['title'],)).fetchone()
     if document:
-        body += _a('/documents/' + document['slug'], 'Политика в PDF', explicit)
+        body += _a('/documents/' + document['slug'], content['pdfLabel'], explicit)
     return body
 
 
@@ -306,7 +317,7 @@ def public_metadata(
     description = site.get('tagline', '')
     slug = path.rstrip('/').rsplit('/', 1)[-1]
     if page.component == 'Home':
-        hero = next((item['content'] for item in _sections(database, 'home') if item['key'] == 'hero'), {})
+        hero = INTERFACE['home']['hero']
         description = hero.get('lead') or description
     elif page.component == 'Course':
         course = database.execute('SELECT id, title, short, intro FROM courses WHERE slug = ?', (slug,)).fetchone()
@@ -321,7 +332,7 @@ def public_metadata(
     elif page.component == 'Sveden':
         description = f'{title}. Официальные сведения об образовательной организации ОСВОД 24.'
     elif page.component == 'Contacts':
-        content = next((item['content'] for item in _sections(database, 'contacts') if item['key'] == 'intro'), {})
+        content = INTERFACE['contacts']
         description = f'{content.get("title", "Контакты")}. {site.get("phone", "")}. {site.get("address", "")}'
     elif page.component == 'PrivacyPolicy':
         description = 'Порядок обработки персональных данных посетителей сайта ОСВОД 24.'
@@ -363,14 +374,14 @@ def render_public_html(
     elif component == 'Sveden':
         title, body = _render_sveden(database, slug if path != '/sveden' else None, site, explicit)
     elif component == 'Contacts':
-        body = _render_contacts(database, site)
+        body = _render_contacts(site)
     elif component == 'PrivacyPolicy':
         body = _render_privacy(database, explicit)
     if not body:
         title, description = public_metadata(database, None, path, site)
         body, status_code = '<h1>Страница не найдена</h1><p>Материал удалён или адрес введён неверно.</p>', 404
     brand = site.get('brand', 'ОСВОД 24')
-    navigation = ' / '.join(_a(target, label, explicit) for target, label in [('/', 'Главная'), ('/courses', 'Обучение'), ('/documents', 'Документы'), ('/sveden', 'Сведения об ОО'), ('/contacts', 'Контакты')])
+    navigation = ' / '.join(_a(target, label, explicit) for target, label in INTERFACE['navigation'].items())
     canonical = PUBLIC_BASE_URL + path
     robots = '<meta name="robots" content="noindex,follow">' if explicit else ''
     organization_scope = ' itemscope itemtype="https://schema.org/EducationalOrganization"' if component == 'Sveden' else ''

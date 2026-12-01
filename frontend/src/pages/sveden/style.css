@@ -79,7 +79,7 @@
     font-weight: 500;
 }
 
-.sveden-page__index a span:first-child {
+.sveden-page__index a > span:first-child {
     color: var(--color-primary-text);
 
     font-weight: 700;

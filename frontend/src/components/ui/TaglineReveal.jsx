@@ -1,8 +1,8 @@
-import {useEffect, useRef, useState} from "react"
+import {Children, useEffect, useRef, useState} from "react"
 
-export default function TaglineReveal({lines, className = ""}) {
+export default function TaglineReveal({children, className = ""}) {
     const ref = useRef(null)
-    const words = lines.map(line => line.trim().split(/\s+/))
+    const words = Children.toArray(children).map(line => line.props.children.trim().split(/\s+/))
     const wordCount = words.reduce((count, line) => count + line.length, 0)
     const [active, setActive] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches ? wordCount : 0)
 
